@@ -500,13 +500,7 @@ function nightView() {
     <article class="paper"><h2>今夜已经过了</h2><p>天快亮了。</p>
       <button class="primary" data-act="month-end">结束这个月 ›</button></article></div>`;
   const list = E.nightChoices(s), ai = AI.aiMode() !== 'off' || E.isFiat(s), id = view.id || E.stayOf(s);
-  let family = '';
-  if (id && F.isMother(id)) {
-    const status = s.pregnancy[id] ? '已有孕期记录，本夜不会重复判定。' :
-      id === 'C07' && !s.flags.stop_huanyi ? '欢宜香尚未停用，不会受孕。' : F.chance(s, id) > 0 ?
-        `本夜可能有孕（约 ${Math.round(F.chance(s, id) * 100)}%），一至两个月后复诊报喜。` : '目前不会触发生育。';
-    family = `<p class="muted small">生育意愿：${wishLabel(s.people[id].wish)}。${status}</p>`;
-  }
+  const family = FamilyUI.nightFamilyStatus(s, id);
   return `<div class="stage night" style="--bg:url('${abs(background)}')"><div class="stage-top">
     ${busy ? '<span></span>' : '<button data-act="go" data-to="home">‹ 再等等</button>'}
     <span>${dateText(s)} · 夜</span></div><article class="paper plan-page">

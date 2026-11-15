@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/v2/engine.js';
 import * as AI from '../src/v2/ai.js';
+import {createActionRunner} from '../src/v2/action-lock.js';
 import {AUDIENCE_KEY} from '../src/v2/audience.js';
 import {AI_SETTINGS_KEY} from '../src/ai-connection-settings.js';
 
@@ -121,4 +122,71 @@ test('全面审计：人物离场结局按实际人物显示，不误写成另�
     assert.match(app.innerHTML, /苏培盛已不在身边/);
     assert.doesNotMatch(app.innerHTML, /年羹尧在狱中/);
   });
+});
+
+function juneNight() {
+  const state = E.newGame(123);
+  Object.assign(state, {month: 6, ap: 0, agenda: []});
+  Object.assign(state.people.C02, {met: true, aff: 65});
+  Object.assign(state.people.C07, {met: true, aff: 48, first: true, firstAt: '1-3', wish: 'later'});
+  Object.assign(state.done, {M01: 'steady', 'R07-01': 'warn'});
+  state.stats.health = 68;
+  return state;
+}
+
+test('元年六月夜访：年世兰的生育提示能显示，留空赴约进入《香单》并可月结', async () => {
+  await page({state: juneNight()}, async ({app, click, storage}) => {
+    click('continue'); click('night');
+    assert.match(app.innerHTML, /年世兰\s*<em class="ready">有话想说/);
+    click('night-select', {id: 'C07'});
+    assert.match(app.innerHTML, /今夜陪着年世兰/);
+    assert.match(app.innerHTML, /生育意愿：暂缓。目前不会触发生育/);
+    click('night-go', {id: 'C07'});
+    assert.match(app.innerHTML, /<h2>香单<\/h2>/);
+    click('pick', {opt: 'warm'}); await settle();
+    click('scene-next');
+    assert.match(app.innerHTML, /元年六月 · 月末/);
+    const saved = E.load(storage);
+    assert.equal(saved.done['R07-02'], 'warm');
+    assert.equal(saved.month, 7);
+  });
+});
+
+test('元年六月独寝：查看年世兰后可改选独寝，圣躬只加一次并可月结', async () => {
+  await page({state: juneNight()}, async ({app, click, storage}) => {
+    click('continue'); click('night'); click('night-select', {id: 'C07'}); click('night-select');
+    assert.match(app.innerHTML, /今夜去哪里？/);
+    click('night-go'); await settle();
+    assert.match(app.innerHTML, /<h2>独寝<\/h2>/);
+    assert.match(app.innerHTML, /圣躬 \+3/);
+    const rested = E.load(storage);
+    assert.equal(rested.stats.health, 71);
+    assert.equal(rested.night, true);
+    assert.equal(E.hasStory(rested, 'C07'), true);
+    click('month-end');
+    assert.match(app.innerHTML, /元年六月 · 月末/);
+    assert.equal(E.load(storage).month, 7);
+  });
+});
+
+test('等待画面报错时会释放操作锁，后续操作仍能完成', async () => {
+  let renderFailed = false, work = 0, saves = 0;
+  const busy = [], errors = [];
+  const run = createActionRunner({
+    onBusy(value) {
+      busy.push(value);
+      if (value && !renderFailed) {renderFailed = true; throw Error('等待画面出错');}
+    },
+    onError: error => errors.push(error.message),
+    persist: () => saves++,
+  });
+  const action = () => work++;
+  await run(action);
+  assert.equal(work, 0);
+  assert.equal(saves, 0);
+  await run(action);
+  assert.equal(work, 1);
+  assert.equal(saves, 1);
+  assert.deepEqual(busy, [true, false, true, false]);
+  assert.deepEqual(errors, ['等待画面出错']);
 });

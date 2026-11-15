@@ -11,6 +11,19 @@ const wishLabel = value => ({open: '愿意考虑', later: '暂缓', no: '不生�
 
 export {gameDate} from './dates.js';
 
+export function nightFamilyStatus(s, id) {
+ const person = s.people[id];
+ if (!person || !F.isMother(id)) return '';
+ let status;
+ if (s.pregnancy[id]) status = '已有孕期记录，本夜不会重复判定。';
+ else if (id === 'C07' && !s.flags.stop_huanyi) status = '欢宜香尚未停用，不会受孕。';
+ else {
+  const chance = F.chance(s, id);
+  status = chance > 0 ? `本夜可能有孕（约 ${Math.round(chance * 100)}%），一至两个月后复诊报喜。` : '目前不会触发生育。';
+ }
+ return `<p class="muted small">生育意愿：${wishLabel(person.wish)}。${status}</p>`;
+}
+
 // 安胎按钮统一检查当月状态，查看近况不消耗资源。
 export function careButtons(s, id) {
  const p = s.pregnancy[id];
