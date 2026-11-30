@@ -8,7 +8,8 @@ import {askConfirmation} from './dialogs.js';
 import {budgetDisplay, affectionChange, monthIncomeText, treasuryExpenseText, nightText} from './presentation.js';
 import * as F from './family.js';
 import {KID_ART} from './art.js';
-import {authorOf,POLICIES,policyHostValid} from './government.js';
+import {authorOf, POLICIES, POLICY_PILOTS, OFFICE_PROVINCES, policyHostValid} from './government.js';
+import {OFFICES} from './appointments.js';
 import {nightIdeas,REST_IDEAS,planAllowed,PLAN_NOTICE} from './plans.js';
 import {PORTRAIT_IDS,placeBackground,NIGHT_BG,portraitFile} from './art.js';
 import {audienceOf,confirmAge,setTenderness} from './audience.js';
@@ -355,7 +356,42 @@ const PRESET_EDICTS=[
  {title:'开恩科',text:'今岁加开恩科，广纳寒门之士。',effects:{court:4,treasury:-3,people:1},narration:'恩科的消息传出去，各省的读书人都动了起来。考场里坐满了人，有白发的老秀才，也有十几岁的少年。放榜那天，有一半的新科进士出身寒门。'},
  {title:'赦免轻罪',text:'京畿牢狱中，轻罪者一律释放回家。',effects:{people:4,court:-2},narration:'几百个犯人走出了牢门，有的人在门口就跪下磕头。刑部的几位老臣连上了三道折子，说这样下去法度要乱。百姓却都说，新皇上是个心软的。'}
 ];
-function policiesHtml(){return `<section class="policies"><h3>新政</h3><p>先在人物页任命地方官，再选试点和主持人。启动或改派用一个时辰、十二万两；每月六万两推进，离任或缺银则暂停；完成后每项每月一万两维持，按季改善地方。火耗试河南，摊丁试直隶，改流限云贵；名单为空时，先任命该地官员。</p>${Object.entries(POLICIES).map(([id,c])=>{const p=s.policies[id];return `<article class="crisis"><b>${c.name} · ${p.progress}/100</b><p>${c.desc}</p><p>${p.host?nm(p.host)+' · '+p.pilot:'尚未指定主持人'} · ${p.progress>=100?'推广完成':p.progress>=35?'推广中':'试点中'}</p>${p.progress<100?`<form data-act="policy" data-id="${id}"><label>试点与主持人<select name="host">${Object.keys(s.provinces).flatMap(province=>Object.keys(s.appointments).filter(host=>policyHostValid(s,id,host,province)).map(host=>`<option value="${host}|${province}">${esc(province)} · ${nm(host)}</option>`)).join('')}</select></label><button ${!E.canAct(s)?'disabled':''}>${p.active?'改派主持人':'下旨推行'}</button></form>`:''}</article>`;}).join('')}</section>`;}
+function policyForm(id, pilot = s.policies[id].pilot) {
+ const policy = s.policies[id], pilots = POLICY_PILOTS[id];
+ if (!pilots.includes(pilot)) pilot = POLICIES[id].pilot;
+ const hosts = Object.keys(s.appointments).filter(host => policyHostValid(s, id, host, pilot));
+ const selected = hosts.includes(policy.host) ? policy.host : hosts[0];
+ const office = Object.entries(OFFICE_PROVINCES).filter(([, regions]) => regions.includes(pilot))
+  .map(([key]) => OFFICES[key].title).join('或');
+ const notice = !hosts.length ? `${pilot}暂无可主持新政的地方官，请先在人物页任命${office}。` :
+  s.stats.treasury < 12 ? '国库不足十二万两。' : !E.canAct(s) ? '需办完本月要事，并留有一个白天时辰。' : '';
+ return `<form data-act="policy" data-id="${id}">
+  <label for="policy-pilot-${id}">试点
+   <select id="policy-pilot-${id}" name="pilot" data-policy-pilot>
+    ${pilots.map(province => `<option ${province === pilot ? 'selected' : ''}>${esc(province)}</option>`).join('')}
+   </select></label>
+  <label for="policy-host-${id}">主持人
+   <select id="policy-host-${id}" name="host" aria-describedby="policy-notice-${id}" ${hosts.length ? 'required' : 'disabled'}>
+    ${hosts.length ? hosts.map(host => `<option value="${host}" ${host === selected ? 'selected' : ''}>
+     ${esc(nm(host))} · ${esc(E.titleOf(s, host))}</option>`).join('') : '<option value="">尚无任职官员</option>'}
+   </select></label>
+  <p class="small" id="policy-notice-${id}" role="status">${notice}</p>
+  ${hosts.length ? '' : '<button type="button" data-act="go" data-to="people">前往人物页任命</button>'}
+  <button type="submit" ${notice ? 'disabled' : ''}>${policy.active ? '改派主持人' : '下旨推行'} · 1 时辰 · 国库 12 万两</button>
+ </form>`;
+}
+function policiesHtml() {
+ return `<section class="policies"><h3>新政</h3>
+  <p>先选试点，再选当地任职的主持人。启动或改派用一个时辰、十二万两；每月六万两推进，离任或缺银则暂停。
+   完成后每项每月一万两维持，按季改善地方。</p>
+  ${Object.entries(POLICIES).map(([id, config]) => {
+   const policy = s.policies[id];
+   const status = policy.progress >= 100 ? '推广完成' : !policy.host ? '尚未指定主持人' :
+    `${esc(nm(policy.host))} · ${esc(policy.pilot)} · ${policy.progress >= 35 ? '推广中' : '试点中'}`;
+   return `<article class="crisis"><b>${config.name} · ${policy.progress}/100</b><p>${config.desc}</p>
+    <p>${status}</p>${policy.progress < 100 ? policyForm(id) : ''}</article>`;
+  }).join('')}</section>`;
+}
 function secretsView(){return `${header()}<main class="government"><button data-act="go" data-to="home">‹ 返回</button><h2>密折 · 御览</h2><p>此处情报尚待核实。留存与训示不占时辰，查办两个月后回报。</p>${s.secrets.map(m=>`<article class="crisis"><h3>${nm(m.author)} · ${esc(m.province)}</h3>${paras(m.body)}${m.done?`<p>已${{keep:'留存',warn:'朱批训示',investigate:'交查'}[m.done]}</p>`:[['keep','留存'],['warn','朱批训示'],['investigate','据此查办']].map(([choice,label])=>`<button data-act="secret" data-id="${m.uid}" data-choice="${choice}">${label}</button>`).join('')}</article>`).join('')||'<p>尚无密折。</p>'}</main>`;}
 function assessmentView(){return `${header()}<main class="government"><button data-act="go" data-to="home">‹ 返回</button><h2>腊月 · 京察大计</h2><p>京官京察、外官大计，在游戏中统一为每年腊月考绩。任内变化自任命或上次考绩计算，升降须有职缺。</p>${E.assessmentRows(s).map(r=>`<article class="crisis"><b>${nm(r.id)} · ${r.title}</b><p>能力 ${r.ability} · 忠诚 ${r.loyalty}</p><p>${esc(r.change)}</p>${r.done?'<p>本年已考</p>':`<button data-act="assess" data-id="${r.id}" data-decision="stay">留任</button>${E.assessmentOptions(s,r.id).map(o=>`<button data-act="assess" data-id="${r.id}" data-decision="${o.decision}" data-office="${o.office}" ${o.reason?'disabled':''}>${{promote:'升',demote:'降',dismiss:'罢'}[o.decision]} · ${o.title}${o.reason?'（'+esc(o.reason)+'）':''}</button>`).join('')}`}</article>`).join('')}</main>`;}
 // 首页银账压成一句话，点击后查看完整账目。
@@ -1108,6 +1144,11 @@ async function importSave(file) {
 app.addEventListener('change', e => {
  if (busy) return;
  if (e.target.id === 'saveImport') return importSave(e.target.files?.[0]);
+ if (e.target.dataset.policyPilot !== undefined) {
+  const form = e.target.closest('form');
+  form.outerHTML = policyForm(form.dataset.id, e.target.value);
+  return;
+ }
  if (e.target.dataset.pref === 'tenderness') {
   try {setTenderness(e.target.checked);} catch (error) {toast(error.message); render();}
  }
@@ -1121,7 +1162,12 @@ app.addEventListener('submit',e=>{
   try{const r=E.transferFunds(s,f.direction.value,f.amount.value);save();go({name:'result',result:r});}catch(e){toast(e.message);}
  }else if(f.dataset.act==='say')sayHandler(t);else if(f.dataset.act==='decree')decreeHandler(t);
  else if(f.dataset.act==='memorial-write')withBusy(async()=>{const fate=E.rollFate(s,'edict'),v=await AI.edictResult(s,t,CAST.filter(id=>E.present(s,id)),fate);if(!v)throw Error('朱批未发出，可重试。');const r=E.writeMemorial(s,f.dataset.id,t,{...v,fate});view.feedback=r.text;});
- else if(f.dataset.act==='policy'){try{const [host,pilot]=f.host.value.split('|');E.launchPolicy(s,f.dataset.id,host,pilot);save();render();}catch(e){toast(e.message);}}
+ else if (f.dataset.act === 'policy') {
+  try {
+   E.launchPolicy(s, f.dataset.id, f.host.value, f.pilot.value);
+   save(); render(); toast('已下旨，由' + nm(f.host.value) + '主持。');
+  } catch (error) {toast(error.message);}
+ }
  else if(f.dataset.act==='api'){const d={url:f.url.value.trim(),model:f.model.value.trim(),key:f.key.value.trim()},rem=f.remember.checked;withBusy(async()=>{await AI.saveConnection(d,rem);toast('AI 已开启');});}});
 
 (async()=>{render();if(!audienceOf().confirmed)return;await AI.initAI();s=E.load();render();})();

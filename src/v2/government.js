@@ -355,7 +355,12 @@ export function resolveDisaster(s, sc, choice, api) {
 export const POLICIES={huohao:{name:'火耗归公与养廉银',pilot:'河南',host:'C30',desc:'参考山西、河南试点，先核火耗、再定养廉，逐步推广。'},land:{name:'摊丁入亩',pilot:'直隶',host:'C31',desc:'先试点，再将丁银并入田赋。'},service:{name:'士民一体当差',pilot:'浙江',host:'C31',desc:'士绅也须承担差役，阻力较大。'},tusi:{name:'改土归流',pilot:'云贵',host:'C29',desc:'先抚后改，设流官承接地方事务。'}};
 export function initPolicies(s){s.policies??={};for(const id of Object.keys(POLICIES))s.policies[id]??={progress:id==='tusi'?(s.done?.W03==='force'?30:s.done?.W03==='slow'?15:0):id==='land'&&s.done?.V07?10:0,active:false,host:null,pilot:POLICIES[id].pilot};s.factions??={'八爷党':s.done?.V08?10:35,'新政':25,'中立':40};s.secrets??=[];s.assessments??={};s.tenureBaseline??={};}
 export function factionChange(s,faction,n){const k=faction==='新政'?'新政':faction==='八爷党'?'八爷党':'中立';s.factions[k]=clamp(s.factions[k]+n);}
-export function policyHostValid(s,id,host,pilot){const a=s.appointments[host];return !!({huohao:['河南'],land:['直隶'],service:['直隶','河南','浙江','江南'],tusi:['云贵']}[id]?.includes(pilot))&&!!s.people[host]&&!s.flags?.['gone_'+host]&&!!a?.office&&!!OFFICE_PROVINCES[a.office]?.includes(pilot);}
+export const POLICY_PILOTS = {huohao: ['河南'], land: ['直隶'], service: ['直隶', '河南', '浙江', '江南'], tusi: ['云贵']};
+export function policyHostValid(s, id, host, pilot) {
+ const appointment = s.appointments[host];
+ return !!POLICY_PILOTS[id]?.includes(pilot) && !!s.people[host] && !s.flags?.['gone_' + host] &&
+  !!OFFICE_PROVINCES[appointment?.office]?.includes(pilot);
+}
 export function validatePolicy(s,id,host,pilot){if(!POLICIES[id]||!s.provinces[pilot]||!policyHostValid(s,id,host,pilot))throw Error('须选在试点省任职的地方官主持。');if(s.policies[id].progress>=100)throw Error('这项新政已完成。');if(s.stats.treasury<12)throw Error('试点需国库十二万两。');}
 export function launchPolicy(s, id, host, pilot, api) {
   const p = s.policies[id];

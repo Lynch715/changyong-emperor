@@ -41,7 +41,9 @@ async function page({state, fetcher, rejectSave = () => false} = {}, run) {
   try {
     await import(`../src/v2/main.js?audit=${++moduleId}`);
     await settle();
-    await run({app, click, storage, data});
+    const change = target => listeners.change({target});
+    const submit = target => listeners.submit({target, preventDefault() {}});
+    await run({app, click, change, submit, storage, data});
   } finally {
     for (const k of keys) {
       if (prior[k] === undefined) delete globalThis[k]; else globalThis[k] = prior[k];
@@ -189,4 +191,68 @@ test('等待画面报错时会释放操作锁，后续操作仍能完成', async
   assert.equal(saves, 1);
   assert.deepEqual(busy, [true, false, true, false]);
   assert.deepEqual(errors, ['等待画面出错']);
+});
+
+test('新政空名单明确缺少的地方官，试点仍可查看，任命入口不消耗资源', async () => {
+  const state = E.newGame(123);
+  state.agenda = [];
+  await page({state}, async ({app, click, storage}) => {
+    click('continue'); click('go', {to: 'edict'});
+    const form = app.innerHTML.match(/<form data-act="policy" data-id="huohao">[\s\S]*?<\/form>/)[0];
+    assert.match(form, /<option selected>河南<\/option>/);
+    assert.match(form, /name="host"[^>]*disabled/);
+    assert.match(form, /尚无任职官员/);
+    assert.match(form, /请先在人物页任命河南巡抚/);
+    assert.match(form, /type="submit" disabled/);
+    assert.doesNotMatch(form, /<select[^>]*>\s*<\/select>/);
+    const saved = storage.getItem(E.SAVE_KEY);
+    click('go', {to: 'people'});
+    assert.match(app.innerHTML, /田文镜/);
+    assert.equal(storage.getItem(E.SAVE_KEY), saved);
+  });
+});
+
+test('新政切换试点只联动当前主持人名单，合法人选可提交且只花一次资源', async () => {
+  const state = E.newGame(123);
+  state.agenda = [];
+  E.appointPerson(state, 'C30', 'henan');
+  E.appointPerson(state, 'C31', 'zhejiang');
+  await page({state}, async ({app, click, change, submit, storage}) => {
+    click('continue'); click('go', {to: 'edict'});
+    const before = app.innerHTML, cash = state.stats.treasury;
+    const form = {dataset: {act: 'policy', id: 'service'}, outerHTML: '',
+      host: {value: 'C30'}, pilot: {value: '河南'}};
+    const select = {dataset: {policyPilot: ''}, value: '河南', closest: () => form};
+    change(select);
+    assert.match(form.outerHTML, /value="C30" selected/);
+    assert.doesNotMatch(form.outerHTML, /value="C31"/);
+    assert.match(form.outerHTML, /<option selected>河南<\/option>/);
+    select.value = '浙江'; change(select);
+    assert.match(form.outerHTML, /value="C31" selected/);
+    assert.doesNotMatch(form.outerHTML, /value="C30"/);
+    assert.equal(app.innerHTML, before);
+    assert.equal(E.load(storage).ap, state.ap);
+    form.pilot.value = '浙江'; form.host.value = 'C31'; submit(form);
+    const saved = E.load(storage);
+    assert.equal(saved.policies.service.host, 'C31');
+    assert.equal(saved.policies.service.pilot, '浙江');
+    assert.equal(saved.policies.service.active, true);
+    assert.equal(saved.ap, state.ap - 1);
+    assert.equal(saved.stats.treasury, cash - 12);
+    assert.match(app.innerHTML, /李卫 · 浙江 · 试点中/);
+  });
+});
+
+test('新政提交空主持人或异地人选时保留原档和资源', async () => {
+  const state = E.newGame(123);
+  state.agenda = [];
+  E.appointPerson(state, 'C31', 'zhejiang');
+  await page({state}, async ({click, submit, storage}) => {
+    click('continue'); click('go', {to: 'edict'});
+    const before = storage.getItem(E.SAVE_KEY);
+    for (const host of ['', 'C31']) {
+      submit({dataset: {act: 'policy', id: 'huohao'}, host: {value: host}, pilot: {value: '河南'}});
+      assert.equal(storage.getItem(E.SAVE_KEY), before);
+    }
+  });
 });
