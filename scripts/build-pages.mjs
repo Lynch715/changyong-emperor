@@ -9,7 +9,7 @@ const output = path.join(root, '_site');
 await preparePages(output);
 // Publish only browser runtime files; local credentials, archives and the
 // development server must never be included in the Pages artifact.
-for (const name of ['src/v2', 'src/ai-provider.js', 'src/ai-connection-settings.js', 'assets/fonts']) {
+for (const name of ['src/v2', 'src/ai-provider.js', 'src/ai-connection-settings.js', 'assets/fonts', 'dadadagame-notice.js']) {
   await cp(path.join(root, name), path.join(output, name), {
     recursive: true,
     filter: (source) => !path.basename(source).startsWith('.') && !/\.env$/i.test(source),
