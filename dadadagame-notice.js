@@ -61,7 +61,9 @@
       <dialog lang="zh-CN" aria-labelledby="notice-title">
         <article>
           <h2 id="notice-title" tabindex="-1" autofocus>游戏发布与购买公告</h2>
-          <p>由于一群来自于黑龙江的同行，用小号购买本人的游戏，再低价转售，同时还对原创作者的店铺打差评，所以计划将所有游戏发布到个人游戏网站<a href="https://dadadagame.com/" target="_blank" rel="noopener noreferrer">dadadagame.com</a>，在这群黑龙江人手里买游戏的朋友，半个月后将无法正常使用。</p>
+          <p>由于一群来自于黑龙江的同行，用小号购买本人的游戏，再低价转售，同时还对原创作者的店铺打差评，所以计划将所有游戏发布到个人游戏网站<a
+            href="https://dadadagame.com/" target="_blank"
+            rel="noopener noreferrer">dadadagame.com</a>，在这群黑龙江人手里买游戏的朋友，半个月后将无法正常使用。</p>
           <p>在我手里购买的朋友，可以凭借购买记录领取对应作品的激活码，外加赠送一款游戏。</p>
           <p class="contact">本人的游戏只在闲鱼【模拟游戏大全】和小红书【模拟游戏大全】发售。<br>交流QQ群：<strong>564813323</strong>。</p>
           <p>在盗版商那里买了游戏的朋友：</p>
