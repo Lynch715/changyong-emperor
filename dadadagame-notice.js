@@ -1,7 +1,17 @@
 (() => {
   'use strict';
 
-  const campaign = {"gameId":"changyong-emperor","gameName":"重生长雍帝王赋","redeemUrl":"https://dadadagame.com/l/h2vG0lNPrQMC","lockAt":1797181067960,"exportSlots":["changyong-v2-save","changyong-v2-save-backup"],"exportMode":"raw"};
+  const campaign = {
+  "gameId": "changyong-emperor",
+  "gameName": "重生长雍帝王赋",
+  "redeemUrl": "https://dadadagame.com/l/h2vG0lNPrQMC",
+  "lockAt": 1797181067960,
+  "exportSlots": [
+    "changyong-v2-save",
+    "changyong-v2-save-backup"
+  ],
+  "exportMode": "raw"
+};
   if (!campaign) return;
   const lockAt = new Date(campaign.lockAt).getTime();
   if (!Number.isFinite(lockAt) || !/^https:\/\/dadadagame\.com\/l\/[A-Za-z0-9_-]{12}$/.test(campaign.redeemUrl)) return;
